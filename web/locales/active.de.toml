@@ -357,4 +357,5 @@
 "flickr.reason.unsupported" = "Flickr akzeptiert diesen Dateityp nicht."
 "flickr.reason.quota" = "Das Upload-Limit des Flickr-Kontos ist erreicht."
 "flickr.reason.too_large" = "Die Datei ist zu groß für Flickr."
+"flickr.reason.album_full" = "Das Flickr-Album enthält bereits die maximale Anzahl Fotos."
 "flickr.reason.unreadable" = "Das Original konnte nicht gelesen werden."

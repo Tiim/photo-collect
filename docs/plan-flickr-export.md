@@ -280,6 +280,14 @@ folder dialog + album picker + i18n + README (1 PR).
   whether Flickr imports EXIF GPS depends on the account.
 - A HEIC photo converted to JPEG does not carry the original's EXIF; its capture time and position
   are set through the API instead.
-- `flickr.com` was still unreachable from the development environment, so the API details marked ⚠
-  above (error codes, HEIC support, limits) are from memory. The OAuth signing is tested against the
-  published RFC 5849 / Twitter example, which uses the same algorithm.
+- Checked against the Flickr docs (pasted in by hand; flickr.com is unreachable from the development
+  environment): the OAuth endpoints, `perms=write`, the callback taken from `oauth_callback`, the
+  `access_token` and `flickr.test.login` answers, and the error codes of upload,
+  `photosets.addPhoto` and `photos.setDates`. The base string of Flickr's signing example is a test;
+  its signature cannot be checked (the docs omit the consumer secret), so HMAC-SHA1 is tested
+  against the RFC 5849 / Twitter example instead.
+- Following those codes: upload 14 (server at capacity) is retried later; `addPhoto` 10 (album
+  full) fails the photo with its own reason; `setDates` 5/6 (date refused) only skips the date.
+- Still unverified (⚠ above): HEIC acceptance, the free-account and hourly call limits, the
+  `photosets.create`, `setTags` and `geo.setLocation` error codes, and the `photosets.getList` and
+  upload answer shapes.

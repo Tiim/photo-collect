@@ -260,3 +260,51 @@ func TestUpload(t *testing.T) {
 		t.Fatalf("unsupported type: %v", err)
 	}
 }
+
+// The base string of Flickr's own example (auth.oauth docs). The docs do not
+// give the consumer secret, so only the base string can be checked.
+func TestBaseStringFlickrExample(t *testing.T) {
+	params := url.Values{
+		"oauth_nonce":            {"95613465"},
+		"oauth_timestamp":        {"1305586162"},
+		"oauth_consumer_key":     {"653e7a6ecc1d528c516cc8f92cf98611"},
+		"oauth_signature_method": {"HMAC-SHA1"},
+		"oauth_version":          {"1.0"},
+		"oauth_callback":         {"http://www.example.com"},
+	}
+	got := baseString("GET", "https://www.flickr.com/services/oauth/request_token", params)
+	want := "GET&https%3A%2F%2Fwww.flickr.com%2Fservices%2Foauth%2Frequest_token&oauth_callback%3Dhttp%253A%252F%252Fwww.example.com%26oauth_consumer_key%3D653e7a6ecc1d528c516cc8f92cf98611%26oauth_nonce%3D95613465%26oauth_signature_method%3DHMAC-SHA1%26oauth_timestamp%3D1305586162%26oauth_version%3D1.0"
+	if got != want {
+		t.Fatalf("base string\n got %s\nwant %s", got, want)
+	}
+}
+
+// Error codes as documented by Flickr for upload, photosets.addPhoto and photos.setDates.
+func TestDocumentedErrorCodes(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/rest/", func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		switch r.PostForm.Get("method") {
+		case "flickr.photosets.addPhoto":
+			fmt.Fprint(w, `{"stat":"fail","code":10,"message":"Maximum number of photos in set"}`)
+		case "flickr.photos.setDates":
+			fmt.Fprint(w, `{"stat":"fail","code":6,"message":"Invalid Date Taken"}`)
+		}
+	})
+	mux.HandleFunc("/upload/", func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		fmt.Fprint(w, `<rsp stat="fail"><err code="14" msg="Auto Upload disabled for Non pro User/Server at capacity" /></rsp>`)
+	})
+	a, _ := newTestApp(t, mux)
+	u := a.User(Token{"tok", "tsecret"})
+	ctx := context.Background()
+	if err := u.AddPhoto(ctx, "s", "p"); !errors.Is(err, ErrAlbumFull) {
+		t.Errorf("album full: %v", err)
+	}
+	if err := u.SetDates(ctx, "p", time.Now()); !errors.Is(err, ErrInvalidDate) {
+		t.Errorf("invalid date: %v", err)
+	}
+	if _, err := u.Upload(ctx, strings.NewReader("x"), "a.jpg", 1, UploadOptions{}); !Temporary(err) {
+		t.Errorf("server at capacity should be temporary: %v", err)
+	}
+}

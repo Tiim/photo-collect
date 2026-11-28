@@ -44,6 +44,7 @@ const (
 	FlickrErrUnsupported = "unsupported" // photo: Flickr refused the file type
 	FlickrErrQuota       = "quota"       // photo: upload limit of the account reached
 	FlickrErrTooLarge    = "too_large"   // photo: file too large for Flickr
+	FlickrErrAlbumFull   = "album_full"  // photo: the album holds the maximum number of photos
 	FlickrErrUnreadable  = "unreadable"  // photo: original could not be read or converted
 )
 
@@ -363,6 +364,8 @@ func (f *FlickrExporter) result(err error) (status, code string, _ error) {
 		return "failed", FlickrErrQuota, nil
 	case errors.Is(err, flickr.ErrTooLarge):
 		return "failed", FlickrErrTooLarge, nil
+	case errors.Is(err, flickr.ErrAlbumFull):
+		return "failed", FlickrErrAlbumFull, nil
 	case errors.Is(err, errUnreadable):
 		return "failed", FlickrErrUnreadable, nil
 	case errors.As(err, &ae):
@@ -445,7 +448,11 @@ func (f *FlickrExporter) pushMeta(ctx context.Context, user *flickr.User, run *s
 		date, hasDate = images.EffectiveTime(img.ManualTime, img.ExifTime, img.TimeOffsetSeconds)
 	}
 	if hasDate {
-		if err := user.SetDates(ctx, photoID, date); err != nil {
+		// A date Flickr refuses (e.g. a wrong camera clock in the future) is
+		// left out rather than failing the photo.
+		if err := user.SetDates(ctx, photoID, date); errors.Is(err, flickr.ErrInvalidDate) {
+			f.Log.Warn("flickr refused capture time", "image_id", img.ID, "date", date.Format(flickr.DateLayout), "err", err)
+		} else if err != nil {
 			return err
 		}
 	}

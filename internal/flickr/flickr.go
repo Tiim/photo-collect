@@ -47,6 +47,10 @@ var (
 	ErrQuota = errors.New("flickr: upload limit reached")
 	// ErrTooLarge means the file exceeds Flickr's size limit.
 	ErrTooLarge = errors.New("flickr: file too large")
+	// ErrAlbumFull means the album holds the maximum number of photos.
+	ErrAlbumFull = errors.New("flickr: album is full")
+	// ErrInvalidDate means Flickr refused a date taken (e.g. in the future).
+	ErrInvalidDate = errors.New("flickr: invalid date taken")
 	// ErrRateLimited means too many calls; try again later.
 	ErrRateLimited = errors.New("flickr: rate limited")
 	// ErrUnavailable means Flickr is temporarily unavailable; try again later.
@@ -397,7 +401,7 @@ func (u *User) CreatePhotoset(ctx context.Context, title, description, primaryPh
 func (u *User) AddPhoto(ctx context.Context, photosetID, photoID string) error {
 	params := url.Values{"photoset_id": {photosetID}, "photo_id": {photoID}}
 	return u.rest(ctx, "flickr.photosets.addPhoto", params, nil, map[int]error{
-		1: ErrNotFound, 2: ErrNotFound, 3: ErrAlreadyInSet, 10: ErrQuota,
+		1: ErrNotFound, 2: ErrNotFound, 3: ErrAlreadyInSet, 10: ErrAlbumFull,
 	})
 }
 
@@ -414,7 +418,8 @@ const DateLayout = "2006-01-02 15:04:05"
 // SetDates sets when the photo was taken. t is a wall-clock time; its zone is ignored.
 func (u *User) SetDates(ctx context.Context, photoID string, t time.Time) error {
 	params := url.Values{"photo_id": {photoID}, "date_taken": {t.Format(DateLayout)}, "date_taken_granularity": {"0"}}
-	return u.rest(ctx, "flickr.photos.setDates", params, nil, map[int]error{1: ErrNotFound})
+	// 5: invalid date taken format, 6: invalid date taken (future or too far back).
+	return u.rest(ctx, "flickr.photos.setDates", params, nil, map[int]error{1: ErrNotFound, 5: ErrInvalidDate, 6: ErrInvalidDate})
 }
 
 // SetTags replaces the tags of a photo.
@@ -560,7 +565,8 @@ func (u *User) Upload(ctx context.Context, r io.Reader, filename string, size in
 
 // uploadCodes are the upload API's own error codes.
 var uploadCodes = map[int]error{
-	5: ErrUnsupportedType,
-	6: ErrQuota,
-	8: ErrTooLarge,
+	5:  ErrUnsupportedType, // Filetype was not recognised
+	6:  ErrQuota,           // Upload limit reached (free account)
+	8:  ErrTooLarge,        // Filesize was too large
+	14: ErrRateLimited,     // Server at capacity (the answer suggests a wait time)
 }

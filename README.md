@@ -116,9 +116,10 @@ Setup:
 
 1. Request an API key in the [Flickr App Garden](https://www.flickr.com/services/apps/create/)
    (a non-commercial key is enough for private use).
-2. In the app's settings on Flickr, set the callback URL to `$BASE_URL/flickr/callback`.
-3. Set `FLICKR_API_KEY` and `FLICKR_API_SECRET`. A *Flickr* link then appears in the header, where
-   each user connects their account (OAuth 1.0a, `write` permission).
+2. Set `FLICKR_API_KEY` and `FLICKR_API_SECRET`. A *Flickr* link then appears in the header, where
+   each user connects their account (OAuth 1.0a, `write` permission). Flickr sends users back to
+   `$BASE_URL/flickr/callback`, which the app passes with each request; nothing needs to be
+   configured for it on Flickr.
 
 How it behaves:
 
