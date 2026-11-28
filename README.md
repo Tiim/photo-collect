@@ -55,6 +55,8 @@ The container persists everything under `/data` (`photos.db`, `photos/`).
 | `RATE_SHARE_PER_IP` | `600` | Requests per minute per client IP on the public `/s/...` share routes (each thumbnail counts). `0` disables the limit |
 | `THUMBNAIL_SIZE` / `PREVIEW_SIZE` | `400` / `1600` | Longest edge in pixels |
 | `WORKER_COUNT` | `2` | Background job workers |
+| `FLICKR_API_KEY` / `FLICKR_API_SECRET` | – (feature off) | Enables [Flickr export](#flickr-export). Both must be set together |
+| `FLICKR_CONCURRENCY` | `1` | Flickr exports that upload at the same time (all users together); one user's exports always run one after another |
 
 ### OIDC
 
@@ -103,6 +105,50 @@ idle for 2 hours are logged as `idle upload discarded`. Upload IDs are logged sh
 #### Authentik specific
 
 Restrict who may sign in with an Authentik policy/group binding on the application.
+
+### Flickr export
+
+Signed-in users can send photos of a folder to an album in **their own** Flickr account: the
+selected photos, the whole folder, or everything matching the filter (resolved when the export
+starts), as for the ZIP download. Trashed photos are never sent; videos are skipped.
+
+Setup:
+
+1. Request an API key in the [Flickr App Garden](https://www.flickr.com/services/apps/create/)
+   (a non-commercial key is enough for private use).
+2. In the app's settings on Flickr, set the callback URL to `$BASE_URL/flickr/callback`.
+3. Set `FLICKR_API_KEY` and `FLICKR_API_SECRET`. A *Flickr* link then appears in the header, where
+   each user connects their account (OAuth 1.0a, `write` permission).
+
+How it behaves:
+
+- Uploads run in the background (job `flickr_export`) in small slices, survive restarts, and show
+  their progress on a run page (`/flickr/runs/{id}`) with cancel, *Retry failed* and *Update on
+  Flickr*. A photo that fails (too large, unsupported type, account limit) does not stop the run; a
+  revoked token does.
+- Each photo is uploaded at most once per Flickr account. Sending it again (another album, or the
+  same export again) only adds it to the album and pushes changed tags and capture times. A photo
+  deleted on Flickr is uploaded again. If the server stops right after an upload but before it is
+  recorded, that photo can end up twice on Flickr.
+- Sent along: the export file name as title, tags (optional), the rating as machine tag
+  `photocollect:rating=N` (optional), the corrected capture time (optional, via
+  `flickr.photos.setDates`) and the GPS position stored with the photo. Uploader nicknames are
+  never sent. Sending again replaces tags set by hand on Flickr.
+- Visibility defaults to private and hidden from public searches; friends, family and public are
+  explicit choices. Who sees the location follows that choice and the account's geo privacy
+  settings.
+- HEIC originals are uploaded as they are. If Flickr refuses them, the photo (and every later HEIC
+  photo of the run) is converted to a full-size JPEG; its capture time and position are then set
+  through the API.
+- Access tokens are stored encrypted with a key derived from `SESSION_SECRET`. Changing that secret
+  means everyone has to connect Flickr again. Disconnecting deletes the token; the app's access can
+  also be revoked in the Flickr account settings.
+- Nothing is ever deleted on Flickr.
+
+Operators publishing guest photos should make sure they have the right to do so; Flickr expects
+uploaders to own or be allowed to share what they upload. Limits that apply on Flickr's side (to be
+checked against Flickr's current terms): free accounts hold a limited number of photos, and an API
+key may make a limited number of calls per hour (each photo takes 1 upload plus 1–4 calls).
 
 ## Design notes
 

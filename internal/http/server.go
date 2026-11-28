@@ -21,11 +21,13 @@ import (
 	"github.com/tiim/photo-collect/internal/config"
 	"github.com/tiim/photo-collect/internal/database"
 	"github.com/tiim/photo-collect/internal/downloads"
+	"github.com/tiim/photo-collect/internal/flickr"
 	"github.com/tiim/photo-collect/internal/i18n"
 	"github.com/tiim/photo-collect/internal/jobs"
 	"github.com/tiim/photo-collect/internal/library"
 	"github.com/tiim/photo-collect/internal/oidc"
 	"github.com/tiim/photo-collect/internal/ratelimit"
+	"github.com/tiim/photo-collect/internal/secretbox"
 	"github.com/tiim/photo-collect/internal/sessions"
 	"github.com/tiim/photo-collect/internal/storage"
 	"github.com/tiim/photo-collect/internal/uploads"
@@ -45,9 +47,12 @@ type Server struct {
 	library   *library.Service
 	queue     *jobs.Queue
 	log       *slog.Logger
-	pages     map[string]map[string]*template.Template // language -> page name -> templates
-	secure    bool
-	i18n      *i18n.Bundle
+	// flickr is nil when the Flickr export is not configured.
+	flickr       *flickr.App
+	flickrTokens *secretbox.Box
+	pages        map[string]map[string]*template.Template // language -> page name -> templates
+	secure       bool
+	i18n         *i18n.Bundle
 
 	clientIPs *clientip.Resolver
 	warnProxy sync.Once
@@ -69,12 +74,16 @@ type Deps struct {
 	Downloads *downloads.Service
 	Queue     *jobs.Queue
 	Log       *slog.Logger
+	// Flickr and FlickrTokens enable the Flickr export (both nil = off).
+	Flickr       *flickr.App
+	FlickrTokens *secretbox.Box
 }
 
 func NewServer(d Deps) (*Server, error) {
 	s := &Server{
 		cfg: d.Config, db: d.DB, store: d.Store, sessions: d.Sessions, signer: d.Signer,
 		oidc: d.OIDC, uploads: d.Uploads, chunks: d.Chunks, downloads: d.Downloads, library: library.New(d.DB, d.Queue), queue: d.Queue, log: d.Log,
+		flickr: d.Flickr, flickrTokens: d.FlickrTokens,
 		secure:    strings.HasPrefix(d.Config.BaseURL, "https://"),
 		clientIPs: clientip.NewResolver(d.Config.TrustedProxies),
 
@@ -83,6 +92,9 @@ func NewServer(d Deps) (*Server, error) {
 		limAuthIP:     ratelimit.New(d.Config.RateAuthPerIP),
 		limNicknameIP: ratelimit.New(d.Config.RateNicknamePerIP),
 		limShareIP:    ratelimit.New(d.Config.RateSharePerIP),
+	}
+	if (d.Flickr == nil) != (d.FlickrTokens == nil) {
+		return nil, errors.New("Flickr export needs both Flickr and FlickrTokens")
 	}
 	if n := d.Config.UploadMaxConcurrent; n > 0 {
 		s.ingestSlots = make(chan struct{}, n)
@@ -183,6 +195,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /images/{id}/tags", s.auth(s.imageTagAdd))
 	mux.Handle("POST /images/{id}/tags/{tag}/delete", s.auth(s.imageTagRemove))
 	mux.Handle("GET /tags/suggest", s.auth(s.tagSuggest))
+	s.flickrRoutes(mux)
 
 	return chain(mux, s.recoverer, s.securityHeaders, s.lang, s.accessLog, s.realIP)
 }

@@ -67,6 +67,8 @@
   <button type="submit" name="all" value="1">{{t "gallery.download_all"}}</button>
   <button type="button" class="secondary" data-save-folder="/folders/{{.FolderID}}/export.json?all=1" title="{{t "gallery.save_folder_hint"}}">{{t "gallery.save_all"}}</button>
   <button type="button" data-select-all class="secondary">{{t "select_all_loaded"}}</button>
+  {{if .Flickr}}<button type="submit" class="secondary" formaction="/folders/{{.FolderID}}/flickr" data-need-selection>{{t "gallery.flickr_selected"}}</button>
+  <a class="button secondary" href="/folders/{{.FolderID}}/flickr?all=1">{{t "gallery.flickr_all"}}</a>{{end}}
   <span class="share-pick">
     <select name="share" aria-label="{{t "gallery.share_target"}}" data-share-pick>
       <option value="">{{t "gallery.share_new"}}</option>
@@ -84,6 +86,7 @@
   <span class="small">{{t "gallery.all_matching" (dict "Count" .Matching)}}</span>
   <a class="button secondary" href="/folders/{{.FolderID}}/export.zip{{.Filter.Query}}&matching=1">{{t "gallery.download_matching"}}</a>
   <button type="button" class="secondary" data-save-folder="/folders/{{.FolderID}}/export.json{{.Filter.Query}}&matching=1" title="{{t "gallery.save_folder_hint"}}">{{t "gallery.save_matching"}}</button>
+  {{if .Flickr}}<a class="button secondary" href="/folders/{{.FolderID}}/flickr{{.Filter.Query}}&matching=1">{{t "gallery.flickr_matching"}}</a>{{end}}
   <button type="button" class="danger" hx-post="/folders/{{.FolderID}}/images/trash{{.Filter.Query}}&matching=1&expect={{.Matching}}" hx-target="#gallery" hx-swap="innerHTML"
           hx-confirm="{{t "gallery.trash_matching_confirm" (dict "Count" .Matching)}}">{{t "gallery.trash_matching"}}</button>
 </div>

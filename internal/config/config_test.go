@@ -92,3 +92,22 @@ func TestAbuseLimitDefaultsAndValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestFlickrConfig(t *testing.T) {
+	setEnv(t, nil)
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FlickrEnabled() || c.FlickrConcurrency != 1 {
+		t.Errorf("Flickr must be off by default: %v %d", c.FlickrEnabled(), c.FlickrConcurrency)
+	}
+	setEnv(t, map[string]string{"FLICKR_API_KEY": "k", "FLICKR_API_SECRET": "s"})
+	if c, err = Load(); err != nil || !c.FlickrEnabled() || c.FlickrCallbackURL() != "https://p.example/flickr/callback" {
+		t.Errorf("got %v %v %q", err, c.FlickrEnabled(), c.FlickrCallbackURL())
+	}
+	setEnv(t, map[string]string{"FLICKR_API_KEY": "k", "FLICKR_API_SECRET": ""})
+	if _, err = Load(); err == nil || !strings.Contains(err.Error(), "FLICKR_API_SECRET") {
+		t.Errorf("expected error for a key without secret, got %v", err)
+	}
+}

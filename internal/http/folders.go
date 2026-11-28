@@ -60,6 +60,7 @@ type FolderPage struct {
 	Counts     FolderCounts
 	Devices    []DeviceRow
 	Duplicates DuplicatesView
+	Flickr     FlickrPanel
 }
 
 // ---- handlers ----
@@ -127,7 +128,9 @@ func (s *Server) folderShow(w http.ResponseWriter, r *http.Request) {
 			if p.Gallery, err = s.galleryView(ctx, f, flt); err == nil {
 				if p.Counts, err = s.folderCounts(ctx, f.ID, false); err == nil {
 					if p.Devices, err = s.devicesView(ctx, s.translator(r), f.ID); err == nil {
-						p.Duplicates, err = s.duplicatesView(ctx, f.ID)
+						if p.Duplicates, err = s.duplicatesView(ctx, f.ID); err == nil {
+							p.Flickr, err = s.flickrPanel(ctx, f.ID)
+						}
 					}
 				}
 			}

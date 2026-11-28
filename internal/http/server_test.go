@@ -50,6 +50,13 @@ func setup(t *testing.T) *env {
 
 func setupWith(t *testing.T, mutate func(*config.Config), log *slog.Logger) *env {
 	t.Helper()
+	return setupDeps(t, mutate, log, nil)
+}
+
+// setupDeps is setupWith with a hook that can change the server's
+// dependencies (and register extra job handlers) before anything starts.
+func setupDeps(t *testing.T, mutate func(*config.Config), log *slog.Logger, hook func(*apphttp.Deps)) *env {
+	t.Helper()
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -84,17 +91,21 @@ func setupWith(t *testing.T, mutate func(*config.Config), log *slog.Logger) *env
 	if err != nil {
 		t.Fatal(err)
 	}
+	deps := apphttp.Deps{
+		Config: cfg, DB: db, Store: store, Sessions: sm, Signer: signer,
+		OIDC:    oidc.New(oidc.Config{}, db, sm, signer, false, log),
+		Uploads: up, Chunks: chunks, Downloads: dl, Queue: queue, Log: log,
+	}
+	if hook != nil {
+		hook(&deps)
+	}
 	// Stop the workers before the temp dir is removed (cleanups run last-in
 	// first-out), so a job still writing derivatives does not race RemoveAll.
 	queueDone := make(chan struct{})
 	go func() { queue.Run(ctx, 2); close(queueDone) }()
 	t.Cleanup(func() { cancel(); <-queueDone })
 
-	srv, err := apphttp.NewServer(apphttp.Deps{
-		Config: cfg, DB: db, Store: store, Sessions: sm, Signer: signer,
-		OIDC:    oidc.New(oidc.Config{}, db, sm, signer, false, log),
-		Uploads: up, Chunks: chunks, Downloads: dl, Queue: queue, Log: log,
-	})
+	srv, err := apphttp.NewServer(deps)
 	if err != nil {
 		t.Fatal(err)
 	}

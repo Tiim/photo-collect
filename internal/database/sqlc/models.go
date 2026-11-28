@@ -8,6 +8,48 @@ import (
 	"database/sql"
 )
 
+type FlickrAccount struct {
+	UserID      string
+	Nsid        string
+	Username    string
+	Token       string
+	TokenSecret string
+	CreatedAt   string
+}
+
+type FlickrPhoto struct {
+	ImageID    string
+	Nsid       string
+	PhotoID    string
+	MetaSha256 string
+	UploadedAt string
+}
+
+type FlickrRun struct {
+	ID           string
+	FolderID     string
+	UserID       string
+	Nsid         string
+	PhotosetID   sql.NullString
+	AlbumTitle   string
+	AlbumDesc    string
+	Options      string
+	HeicRejected int64
+	Gen          int64
+	Status       string
+	Error        sql.NullString
+	CreatedAt    string
+	FinishedAt   sql.NullString
+}
+
+type FlickrRunImage struct {
+	RunID   string
+	ImageID string
+	Seq     int64
+	Status  string
+	Error   sql.NullString
+}
+
 type Folder struct {
 	ID        string
 	Name      string

@@ -1,0 +1,62 @@
+{{define "flickr_status"}}{{if eq . "pending"}}{{t "flickr.status.pending"}}{{else if eq . "running"}}{{t "flickr.status.running"}}{{else if eq . "done"}}{{t "flickr.status.done"}}{{else if eq . "failed"}}{{t "flickr.status.failed"}}{{else if eq . "cancelled"}}{{t "flickr.status.cancelled"}}{{else}}{{.}}{{end}}{{end}}
+
+{{define "flickr_albums"}}
+{{if .Error}}<p class="error small">{{t "flickr.albums_error"}}</p>
+{{else if not .Albums}}<p class="muted small">{{t "flickr.albums_none"}}</p>
+{{else}}
+<select name="photoset" aria-label="{{t "flickr.album_existing"}}">
+  {{range .Albums}}<option value="{{.ID}}">{{.Title}} ({{.Photos}})</option>{{end}}
+</select>
+{{end}}
+{{end}}
+
+{{define "flickr_panel"}}
+{{if .Enabled}}
+<div class="panel">
+  <h2>{{t "flickr.panel_title"}}</h2>
+  {{if .Runs}}
+  <ul class="flickr-runs">
+    {{range .Runs}}
+    <li><a href="/flickr/runs/{{.ID}}">{{.AlbumTitle}}</a> <span class="muted small">· {{template "flickr_status" .Status}} · {{date .CreatedAt}}</span></li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="muted small">{{t "flickr.panel_hint"}}</p>
+  {{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "flickr_progress"}}
+<div id="flickr-progress"{{if .Active}} hx-get="/flickr/runs/{{.RunID}}/progress" hx-trigger="every 3s" hx-swap="outerHTML"{{end}}>
+  <p><strong>{{template "flickr_status" .Status}}</strong>{{if .Error}} · <span class="error">{{.Error}}</span>{{end}}</p>
+  <progress max="100" value="{{.Percent}}" class="flickr-bar"></progress>
+  <p class="small">{{t "flickr.progress" (dict "Done" .Done "Total" .Total "Failed" .Failed "Skipped" .Skipped)}}</p>
+  {{if .AlbumURL}}<p><a class="button secondary" href="{{.AlbumURL}}" target="_blank" rel="noopener">{{t "flickr.open_album"}}</a></p>{{end}}
+  <div class="row">
+    {{if .Active}}
+    <form method="post" action="/flickr/runs/{{.RunID}}/cancel" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="danger">{{t "flickr.cancel"}}</button>
+    </form>
+    {{else}}
+    {{if .Failed}}
+    <form method="post" action="/flickr/runs/{{.RunID}}/retry" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit">{{t "flickr.retry" (dict "N" .Failed)}}</button>
+    </form>
+    {{end}}
+    <form method="post" action="/flickr/runs/{{.RunID}}/update" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="secondary" title="{{t "flickr.update_hint"}}">{{t "flickr.update"}}</button>
+    </form>
+    {{end}}
+  </div>
+  {{if .Failures}}
+  <h3>{{t "flickr.failures"}}</h3>
+  <ul class="flickr-failures small">
+    {{range .Failures}}<li><strong>{{.Name}}</strong>: {{.Reason}}</li>{{end}}
+  </ul>
+  {{end}}
+</div>
+{{end}}

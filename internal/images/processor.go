@@ -220,3 +220,40 @@ func applyOrientation(src image.Image, o int) image.Image {
 	}
 	return dst
 }
+
+// ConvertToJPEG decodes an image and encodes it at full size as JPEG, for
+// targets that do not accept the original format. Metadata is not carried over.
+func (p *GoProcessor) ConvertToJPEG(ctx context.Context, original io.Reader, mime string) ([]byte, error) {
+	f, err := FormatForMIME(mime)
+	if err != nil {
+		return nil, err
+	}
+	if f.Decode == nil {
+		return nil, ErrUnsupported
+	}
+	select {
+	case p.sem <- struct{}{}:
+		defer func() { <-p.sem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	data, err := io.ReadAll(original)
+	if err != nil {
+		return nil, err
+	}
+	orientation := 1
+	if f.MIME == "image/jpeg" {
+		orientation = jpegOrientation(data)
+	}
+	img, err := f.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	data = nil
+	img = applyOrientation(img, orientation)
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 92}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
