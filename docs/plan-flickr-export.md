@@ -1,6 +1,6 @@
 # Exploration: export to Flickr
 
-Status: **exploration / proposal**, nothing implemented. Open questions are collected at the end.
+Status: **accepted design**, tracked in [#25](https://github.com/Tiim/photo-collect/issues/25). Decisions are listed at the end.
 
 ## Goal
 
@@ -115,6 +115,7 @@ CREATE TABLE flickr_photos (
     image_id    TEXT NOT NULL REFERENCES images(id) ON DELETE CASCADE,
     nsid        TEXT NOT NULL,
     photo_id    TEXT NOT NULL,
+    meta_sha256 TEXT NOT NULL DEFAULT '',  -- metadata last pushed, for "Update on Flickr"
     uploaded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     PRIMARY KEY (image_id, nsid)
 );
@@ -152,14 +153,22 @@ race-free and the hourly budget predictable. Budget per photo: 1 upload + 1–3 
 | Export name (`IMG_0001.jpg`) | title (without extension) | on |
 | Tags | tags (multi-word tags quoted) | on |
 | Rating | machine tag `photocollect:rating=4` | off |
-| Uploader nickname | description line "Photo: Anna" | **off** (guests uploaded anonymously and did not agree to publication) |
+| Uploader nickname | – | **never sent** (guests uploaded anonymously) |
 | Corrected capture time | `photos.setDates` | on |
-| GPS | Flickr location | **off** (see privacy) |
+| GPS | Flickr location (from the original's EXIF) | **kept** |
 | Folder name | album description default | – |
 
-Metadata is written at upload time only. Changing tags/ratings later does not update Flickr in v1
-(possible follow-up: "Update metadata on Flickr" re-run that calls `setTags`/`setDates` for
-`done` photos).
+**Metadata sync (v1)**: an "Update on Flickr" action on a run (and implicitly every re-run) calls
+`setTags` / `setDates` for photos already in the account whose tags, rating or corrected time
+changed since the last push. `flickr_photos` stores a hash of the pushed metadata
+(`meta_sha256`) so unchanged photos cost no API call. Tags added on Flickr by hand are overwritten
+by `setTags`; this is documented in the dialog.
+
+**Videos** are skipped in v1 (run image status `skipped`, counted in the dialog summary).
+
+**HEIC**: the original is uploaded. Only if Flickr rejects it as an unsupported type, the job
+converts it to a full-size JPEG (existing HEIC decoder, EXIF incl. GPS copied over) and retries
+once; the run remembers the rejection so later HEIC photos in it are converted straight away.
 
 ### Privacy
 
@@ -168,11 +177,9 @@ conservative:
 
 - Visibility defaults to **private** (`is_public=0, is_friend=0, is_family=0`), plus "hidden from
   public searches". Public/friends/family are explicit choices in the dialog.
-- The original keeps its EXIF, including GPS. Flickr may show that position depending on the
-  account's settings ⚠. With "include location" off, the job calls `geo.removeLocation` after
-  upload; the dialog says that EXIF in the original file still contains the position and that
-  Flickr's "hide EXIF" account setting controls whether others can see it. (Alternative: upload a
-  full-size JPEG derivative without EXIF; costs quality, so it's an option rather than the default.)
+- Location is **kept**: the original's EXIF GPS goes to Flickr and is set as the photo's location
+  (`geo.setLocation` when the account doesn't import EXIF positions ⚠). Who sees it follows the
+  photo's visibility and the account's geo privacy settings; the dialog says so.
 - Share links already promise "ratings, tags and nicknames stay private"; Flickr export is a
   signed-in action by the account owner, so the dialog shows what will be included.
 - Flickr's guidelines expect uploaders to own or have rights to the content ⚠; the README should
@@ -194,8 +201,8 @@ Recommendation: encrypt; it is ~40 lines and backups leave the host.
   with the same three modes. It opens a dialog:
   - Album: *New album* (title, prefilled from the folder name + filter summary; description) or
     *Existing album* (dropdown from `photosets.getList`, loaded via htmx when the dialog opens).
-  - Visibility (private default), include tags / rating / uploader / location / corrected date.
-  - Summary: "142 photos, 3 videos, 37 already on Flickr (will only be added to the album)".
+  - Visibility (private default), include tags / rating / corrected date.
+  - Summary: "142 photos, 37 already on Flickr (will only be added to the album), 3 videos skipped".
 - **Run page** `/flickr/runs/{id}`: progress bar (htmx polling every few seconds), list of failed
   photos with reason, link to the album on Flickr, **Cancel** (stops after the current photo),
   **Retry failed**. The folder page lists the folder's recent runs.
@@ -221,7 +228,7 @@ POST /flickr/runs/{id}/retry
 
 - `internal/flickr`: small hand-written client: OAuth 1.0a HMAC-SHA1 signing (or
   `github.com/dghubble/oauth1`), `Upload(ctx, io.Reader, name, size, opts)`, `CreatePhotoset`,
-  `AddPhoto`, `ListPhotosets`, `SetDates`, `RemoveLocation`, typed errors (`ErrAuth`,
+  `AddPhoto`, `ListPhotosets`, `SetDates`, `SetTags`, `SetLocation`, typed errors (`ErrAuth`,
   `ErrNotFound`, `ErrQuota`, `ErrRateLimited`). Base URLs injectable so tests run against
   `httptest.Server`. Existing Go Flickr libraries are old and thin; a ~300-line client is easier to
   test and has no extra dependencies.
@@ -246,16 +253,13 @@ POST /flickr/runs/{id}/retry
 Roughly the size of the share-links feature: client + OAuth (1 PR), runs/job + run page (1 PR),
 folder dialog + album picker + i18n + README (1 PR).
 
-## Open questions
+## Decisions (confirmed)
 
-1. **Per-user vs. instance-wide Flickr account?** Proposal: per user. An instance-wide "event
-   account" is simpler for single-operator setups; could be added later as an option.
-2. **Videos**: include (subject to Flickr limits, per-photo failures reported) or skip in v1?
-3. **Default visibility**: private + hidden is proposed. OK?
-4. **Location**: off by default with `removeLocation`; or strip EXIF by uploading a derivative?
-5. **HEIC**: if Flickr rejects HEIC, convert to full-size JPEG on the fly (decoder already exists),
-   or skip with an error?
-6. **Uploader nickname**: never send, or opt-in as proposed?
-7. **Metadata sync** after upload ("Update on Flickr"): v1 or follow-up?
-8. Should removing photos from the album / deleting from Flickr ever be done from here? Proposal:
-   no, export is add-only.
+1. **Accounts**: per user.
+2. **Videos**: skipped in v1.
+3. **Location**: kept (EXIF GPS goes to Flickr).
+4. **HEIC**: upload the original; convert to JPEG only if Flickr rejects it.
+5. **Uploader nickname**: never sent.
+6. **Metadata sync**: in v1 ("Update on Flickr").
+7. **Default visibility**: private + hidden from search.
+8. **Removing from Flickr**: not supported, export is add-only.
