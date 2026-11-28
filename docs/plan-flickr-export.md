@@ -95,7 +95,7 @@ CREATE TABLE flickr_runs (
     photoset_id   TEXT,                  -- NULL until created (new album) / set at start (existing)
     album_title   TEXT NOT NULL,
     album_desc    TEXT NOT NULL DEFAULT '',
-    options       TEXT NOT NULL,         -- JSON: privacy, include tags/rating/uploader/location
+    options       TEXT NOT NULL,         -- JSON: visibility, include tags/rating/corrected date
     status        TEXT NOT NULL DEFAULT 'pending'
                   CHECK (status IN ('pending','running','done','failed','cancelled')),
     error         TEXT,
