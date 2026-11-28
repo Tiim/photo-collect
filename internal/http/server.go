@@ -135,8 +135,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /s/{token}/i/{id}", s.limited(http.HandlerFunc(s.publicShareImageShow), shareLimit...))
 	mux.Handle("GET /s/{token}/i/{id}/{kind}", s.limited(http.HandlerFunc(s.publicShareFile), shareLimit...))
 
+	// Start page: sign-in, or straight to the folders when signed in.
+	mux.HandleFunc("GET /{$}", s.home)
 	// Public clock page (photographed to calibrate camera clocks) and its time source.
-	mux.HandleFunc("GET /{$}", s.clockPage)
+	mux.HandleFunc("GET /clock", s.clockPage)
 	mux.HandleFunc("GET /time", s.serverTime)
 
 	// Authenticated UI.

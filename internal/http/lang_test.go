@@ -92,10 +92,10 @@ func TestGermanUI(t *testing.T) {
 		}
 		return rec.Body.String()
 	}
-	leak := regexp.MustCompile(`\b(?:nav|upload|clock|folders?|trash|dup|exports|filter|gallery|detail|tags|tile|map|rating|link|js|err|device)\.[a-z_]+\b`)
+	leak := regexp.MustCompile(`\b(?:nav|upload|clock|login|folders?|trash|dup|exports|filter|gallery|detail|tags|tile|map|rating|link|js|err|device)\.[a-z_]+\b`)
 	block := regexp.MustCompile(`(?s)<script type="application/json" id="i18n">.*?</script>`)
 	static := regexp.MustCompile(`/static/[\w./-]+`)
-	for _, p := range []string{"/folders", "/folders/f1", "/folders/f1/trash", "/images/i1", "/images/i1/tile", "/"} {
+	for _, p := range []string{"/folders", "/folders/f1", "/folders/f1/trash", "/images/i1", "/images/i1/tile", "/clock"} {
 		body := block.ReplaceAllString(static.ReplaceAllString(get(p), ""), "")
 		if m := leak.FindString(body); m != "" {
 			t.Errorf("GET %s: message ID %q shown instead of text", p, m)
@@ -107,7 +107,7 @@ func TestGermanUI(t *testing.T) {
 	if body := get("/images/i1"); !strings.Contains(body, "1,5 KiB") || !strings.Contains(body, "Hochgeladen") {
 		t.Errorf("image detail lacks German text or decimal comma:\n%s", body)
 	}
-	if body := get("/"); !strings.Contains(body, "Kamerauhr prüfen") || !strings.Contains(body, `"js.copied":"Kopiert"`) {
+	if body := get("/clock"); !strings.Contains(body, "Kamerauhr prüfen") || !strings.Contains(body, `"js.copied":"Kopiert"`) {
 		t.Errorf("clock page not German or lacks script strings:\n%s", body)
 	}
 	// English pages carry the script strings too.

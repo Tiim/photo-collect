@@ -148,7 +148,7 @@ func TestCSPNeverAllowsThirdPartyCode(t *testing.T) {
 	e := setup(t)
 	seedGeo(t, e)
 	token, _ := e.newLink("Guests")
-	for _, p := range []string{"/folders", "/folders/g1", "/images/geo", "/images/nogeo", "/upload/" + token, "/", "/folders/g1/trash", "/folders/g1/gallery"} {
+	for _, p := range []string{"/folders", "/folders/g1", "/images/geo", "/images/nogeo", "/upload/" + token, "/clock", "/folders/g1/trash", "/folders/g1/gallery"} {
 		rec := e.authed("GET", p, nil)
 		csp := rec.Header().Get("Content-Security-Policy")
 		for _, d := range []string{"default-src", "script-src", "style-src", "connect-src", "font-src"} {

@@ -19,7 +19,7 @@ func TestStaticAssetsAreVersioned(t *testing.T) {
 			t.Errorf("page lacks %s", want)
 		}
 	}
-	if clock := e.do("GET", "/", nil, nil).Body.String(); !strings.Contains(clock, `src="/static/clock.js?v=`) || !strings.Contains(clock, `src="/static/qrcode.js?v=`) {
+	if clock := e.do("GET", "/clock", nil, nil).Body.String(); !strings.Contains(clock, `src="/static/clock.js?v=`) || !strings.Contains(clock, `src="/static/qrcode.js?v=`) {
 		t.Errorf("clock page scripts not versioned:\n%s", clock)
 	}
 	if folders := e.authed("GET", "/folders", nil).Body.String(); !strings.Contains(folders, `src="/static/map.js?v=`) {

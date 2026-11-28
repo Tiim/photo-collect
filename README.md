@@ -115,7 +115,7 @@ Restrict who may sign in with an Authentik policy/group binding on the applicati
 - Videos (MP4, MOV, detected by content) share the `images` table and are told apart by their
   `video/*` MIME type. They are never decoded: no thumbnail, preview, capture time, GPS or clock
   QR scan, and exports contain the original without an XMP sidecar.
-- Camera clocks: the start page (`/`) shows the time as text and QR code. Photograph it with each
+- Camera clocks: the public clock page (`/clock`) shows the time as text and QR code. Photograph it with each
   camera and upload the photo like any other: the uploader's photos from that camera (same nickname,
   make and model) then get a corrected capture time, shown in the image details and written to the
   XMP sidecar on export. The originals are never touched. Accuracy is about one second; photos
