@@ -99,7 +99,7 @@ const createFlickrRun = `-- name: CreateFlickrRun :one
 
 INSERT INTO flickr_runs (id, folder_id, user_id, nsid, photoset_id, album_title, album_desc, options)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, folder_id, user_id, nsid, photoset_id, album_title, album_desc, options, heic_rejected, gen, status, error, created_at, finished_at
+RETURNING id, folder_id, user_id, nsid, photoset_id, album_title, album_desc, options, gen, status, error, created_at, finished_at
 `
 
 type CreateFlickrRunParams struct {
@@ -135,7 +135,6 @@ func (q *Queries) CreateFlickrRun(ctx context.Context, arg CreateFlickrRunParams
 		&i.AlbumTitle,
 		&i.AlbumDesc,
 		&i.Options,
-		&i.HeicRejected,
 		&i.Gen,
 		&i.Status,
 		&i.Error,
@@ -235,7 +234,7 @@ func (q *Queries) GetFlickrPhoto(ctx context.Context, arg GetFlickrPhotoParams) 
 }
 
 const getFlickrRun = `-- name: GetFlickrRun :one
-SELECT r.id, r.folder_id, r.user_id, r.nsid, r.photoset_id, r.album_title, r.album_desc, r.options, r.heic_rejected, r.gen, r.status, r.error, r.created_at, r.finished_at FROM flickr_runs r
+SELECT r.id, r.folder_id, r.user_id, r.nsid, r.photoset_id, r.album_title, r.album_desc, r.options, r.gen, r.status, r.error, r.created_at, r.finished_at FROM flickr_runs r
 JOIN folders f ON f.id = r.folder_id
 WHERE r.id = ? AND f.deleted_at IS NULL
 `
@@ -253,7 +252,6 @@ func (q *Queries) GetFlickrRun(ctx context.Context, id string) (FlickrRun, error
 		&i.AlbumTitle,
 		&i.AlbumDesc,
 		&i.Options,
-		&i.HeicRejected,
 		&i.Gen,
 		&i.Status,
 		&i.Error,
@@ -345,7 +343,7 @@ func (q *Queries) ListFlickrRunFailures(ctx context.Context, runID string) ([]Li
 }
 
 const listFolderFlickrRuns = `-- name: ListFolderFlickrRuns :many
-SELECT id, folder_id, user_id, nsid, photoset_id, album_title, album_desc, options, heic_rejected, gen, status, error, created_at, finished_at FROM flickr_runs
+SELECT id, folder_id, user_id, nsid, photoset_id, album_title, album_desc, options, gen, status, error, created_at, finished_at FROM flickr_runs
 WHERE folder_id = ? AND user_id = ?
 ORDER BY created_at DESC, id
 LIMIT 5
@@ -374,7 +372,6 @@ func (q *Queries) ListFolderFlickrRuns(ctx context.Context, arg ListFolderFlickr
 			&i.AlbumTitle,
 			&i.AlbumDesc,
 			&i.Options,
-			&i.HeicRejected,
 			&i.Gen,
 			&i.Status,
 			&i.Error,
@@ -514,15 +511,6 @@ type SetFlickrPhotoMetaParams struct {
 
 func (q *Queries) SetFlickrPhotoMeta(ctx context.Context, arg SetFlickrPhotoMetaParams) error {
 	_, err := q.db.ExecContext(ctx, setFlickrPhotoMeta, arg.MetaSha256, arg.ImageID, arg.Nsid)
-	return err
-}
-
-const setFlickrRunHEICRejected = `-- name: SetFlickrRunHEICRejected :exec
-UPDATE flickr_runs SET heic_rejected = 1 WHERE id = ?
-`
-
-func (q *Queries) SetFlickrRunHEICRejected(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, setFlickrRunHEICRejected, id)
 	return err
 }
 

@@ -102,9 +102,6 @@ RETURNING gen;
 -- name: SetFlickrRunPhotoset :exec
 UPDATE flickr_runs SET photoset_id = ? WHERE id = ?;
 
--- name: SetFlickrRunHEICRejected :exec
-UPDATE flickr_runs SET heic_rejected = 1 WHERE id = ?;
-
 -- ---- photos already on Flickr ----
 
 -- name: GetFlickrPhoto :one

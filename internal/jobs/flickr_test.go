@@ -263,15 +263,15 @@ func TestFlickrExportFailures(t *testing.T) {
 	}
 	e.startRun("r1", "", jobs.FlickrOptions{Visibility: jobs.VisPublic}, big, heic1, heic2, ok)
 	run := e.wait("r1")
-	if run.Status != "done" || run.HeicRejected != 1 {
+	if run.Status != "done" {
 		t.Fatalf("run = %+v", run)
 	}
 	st := e.statuses("r1")
 	if st[big] != "failed:too_large" || st[heic1] != "done" || st[heic2] != "done" || st[ok] != "done" {
 		t.Fatalf("statuses = %v", st)
 	}
-	// The first HEIC is tried as is, the second converted right away.
-	if e.conv.calls != 2 || e.fl.Calls("upload") != 5 {
+	// HEIC is converted before uploading: the upload API does not take it.
+	if e.conv.calls != 2 || e.fl.Calls("upload") != 4 {
 		t.Fatalf("conversions %d, uploads %d", e.conv.calls, e.fl.Calls("upload"))
 	}
 	for _, p := range e.fl.Photos() {
@@ -340,5 +340,25 @@ func TestBuildFlickrMeta(t *testing.T) {
 		if strings.Contains(tag, "Guest") {
 			t.Fatal("nickname must never be sent")
 		}
+	}
+}
+
+func TestFlickrLocationRefusedAndAlbumLimit(t *testing.T) {
+	e := newFlickrEnv(t)
+	a := e.image("GEO.jpg", "image/jpeg", func(p *sqlc.InsertImageParams) {
+		p.GpsLat, p.GpsLon = sql.NullFloat64{Float64: 47.5, Valid: true}, sql.NullFloat64{Float64: 8.25, Valid: true}
+	})
+	// No default location privacy on the account: sent without position.
+	e.fl.NoGeoPerms = true
+	e.startRun("r1", "", jobs.FlickrOptions{Visibility: jobs.VisPrivate}, a)
+	if run := e.wait("r1"); run.Status != "done" || e.statuses("r1")[a] != "done" {
+		t.Fatalf("run = %+v, statuses %v", run, e.statuses("r1"))
+	}
+	// The account cannot create more albums: the run stops with that reason.
+	e.fl.MaxSets = 1
+	b := e.image("B.jpg", "image/jpeg")
+	e.startRun("r2", "", jobs.FlickrOptions{Visibility: jobs.VisPrivate}, b)
+	if run := e.wait("r2"); run.Status != "failed" || run.Error.String != jobs.FlickrErrAlbumLimit {
+		t.Fatalf("run = %+v", run)
 	}
 }

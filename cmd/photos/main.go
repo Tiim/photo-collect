@@ -208,7 +208,7 @@ func serve(log *slog.Logger) error {
 	var flickrApp *flickr.App
 	var flickrTokens *secretbox.Box
 	if cfg.FlickrEnabled() {
-		flickrApp = flickr.New(flickr.Config{Key: cfg.FlickrAPIKey, Secret: cfg.FlickrAPISecret})
+		flickrApp = flickr.New(flickr.Config{Key: cfg.FlickrAPIKey, Secret: cfg.FlickrAPISecret, CallsPerHour: cfg.FlickrCallsPerHour})
 		if flickrTokens, err = secretbox.New(cfg.SessionSecret, "flickr-token"); err != nil {
 			return fmt.Errorf("flickr token key: %w", err)
 		}

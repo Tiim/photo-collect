@@ -44,7 +44,8 @@ const (
 	FlickrErrUnsupported = "unsupported" // photo: Flickr refused the file type
 	FlickrErrQuota       = "quota"       // photo: upload limit of the account reached
 	FlickrErrTooLarge    = "too_large"   // photo: file too large for Flickr
-	FlickrErrAlbumFull   = "album_full"  // photo: the album holds the maximum number of photos
+	FlickrErrAlbumFull   = "album_full"  // run: the album holds the maximum number of photos
+	FlickrErrAlbumLimit  = "album_limit" // run: the account cannot create more albums
 	FlickrErrUnreadable  = "unreadable"  // photo: original could not be read or converted
 )
 
@@ -133,7 +134,7 @@ func BuildFlickrMeta(img sqlc.Image, tags []string, o FlickrOptions) FlickrMeta 
 	return m
 }
 
-// JPEGConverter turns an original into a JPEG (used when Flickr refuses HEIC).
+// JPEGConverter turns an original into a JPEG (HEIC is not accepted by the upload API).
 type JPEGConverter interface {
 	ConvertToJPEG(ctx context.Context, original io.Reader, mime string) ([]byte, error)
 }
@@ -365,7 +366,9 @@ func (f *FlickrExporter) result(err error) (status, code string, _ error) {
 	case errors.Is(err, flickr.ErrTooLarge):
 		return "failed", FlickrErrTooLarge, nil
 	case errors.Is(err, flickr.ErrAlbumFull):
-		return "failed", FlickrErrAlbumFull, nil
+		return "", "", &errRunFatal{FlickrErrAlbumFull} // every further photo would fail too
+	case errors.Is(err, flickr.ErrTooManyAlbums):
+		return "", "", &errRunFatal{FlickrErrAlbumLimit}
 	case errors.Is(err, errUnreadable):
 		return "failed", FlickrErrUnreadable, nil
 	case errors.As(err, &ae):
@@ -380,33 +383,13 @@ func isCtxErr(err error) bool {
 
 var errUnreadable = errors.New("original unreadable")
 
-// upload sends the original, or a JPEG copy when Flickr does not take HEIC.
+// upload sends the original, or a JPEG copy of a HEIC original.
 func (f *FlickrExporter) upload(ctx context.Context, user *flickr.User, run *sqlc.FlickrRun, img sqlc.Image, meta FlickrMeta) (photoID string, converted bool, err error) {
 	name := img.OriginalFilename
 	if img.ExportName.Valid {
 		name = img.ExportName.String
 	}
 	opts := flickr.UploadOptions{Title: meta.Title, Tags: meta.Tags, Visibility: optsVisibility(run)}
-	heic := img.MimeType == "image/heic" || img.MimeType == "image/heif"
-	if !heic || run.HeicRejected == 0 {
-		rc, err := f.Store.Get(ctx, storage.OriginalKey(img.FolderID, img.ID))
-		if err != nil {
-			if ctx.Err() != nil {
-				return "", false, ctx.Err()
-			}
-			return "", false, fmt.Errorf("%w: %v", errUnreadable, err)
-		}
-		photoID, err = user.Upload(ctx, rc, name, img.SizeBytes, opts)
-		rc.Close()
-		if err == nil || !heic || !errors.Is(err, flickr.ErrUnsupportedType) {
-			return photoID, false, err
-		}
-		// Flickr refused HEIC: convert this and every later HEIC photo of the run.
-		if err := f.DB.Q.SetFlickrRunHEICRejected(ctx, run.ID); err != nil {
-			return "", false, err
-		}
-		run.HeicRejected = 1
-	}
 	rc, err := f.Store.Get(ctx, storage.OriginalKey(img.FolderID, img.ID))
 	if err != nil {
 		if ctx.Err() != nil {
@@ -414,8 +397,12 @@ func (f *FlickrExporter) upload(ctx context.Context, user *flickr.User, run *sql
 		}
 		return "", false, fmt.Errorf("%w: %v", errUnreadable, err)
 	}
+	defer rc.Close()
+	if !needsJPEG(img.MimeType) {
+		photoID, err = user.Upload(ctx, rc, name, img.SizeBytes, opts)
+		return photoID, false, err
+	}
 	jpg, err := f.Converter.ConvertToJPEG(ctx, rc, img.MimeType)
-	rc.Close()
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", false, ctx.Err()
@@ -426,6 +413,10 @@ func (f *FlickrExporter) upload(ctx context.Context, user *flickr.User, run *sql
 	photoID, err = user.Upload(ctx, bytes.NewReader(jpg), name, int64(len(jpg)), opts)
 	return photoID, true, err
 }
+
+// needsJPEG reports whether originals of this type must be converted: the
+// upload API does not take HEIC/HEIF (only Flickr's mobile app does).
+func needsJPEG(mime string) bool { return mime == "image/heic" || mime == "image/heif" }
 
 func optsVisibility(run *sqlc.FlickrRun) flickr.Visibility {
 	var o FlickrOptions
@@ -439,7 +430,9 @@ func optsVisibility(run *sqlc.FlickrRun) flickr.Visibility {
 // upload: Flickr only reads it from EXIF when the account allows that.
 func (f *FlickrExporter) pushMeta(ctx context.Context, user *flickr.User, run *sqlc.FlickrRun, img sqlc.Image, photoID string, meta FlickrMeta, fresh, converted bool) error {
 	if !fresh && meta.SendTags {
-		if err := user.SetTags(ctx, photoID, meta.Tags); err != nil {
+		if err := user.SetTags(ctx, photoID, meta.Tags); errors.Is(err, flickr.ErrTooManyTags) {
+			f.Log.Warn("flickr refused tags", "image_id", img.ID, "err", err)
+		} else if err != nil {
 			return err
 		}
 	}
@@ -457,7 +450,11 @@ func (f *FlickrExporter) pushMeta(ctx context.Context, user *flickr.User, run *s
 		}
 	}
 	if fresh && img.GpsLat.Valid && img.GpsLon.Valid {
-		if err := user.SetLocation(ctx, photoID, img.GpsLat.Float64, img.GpsLon.Float64); err != nil {
+		// Refused when the account has no default location privacy set up
+		// (or the position is invalid): the photo is sent without it.
+		if err := user.SetLocation(ctx, photoID, img.GpsLat.Float64, img.GpsLon.Float64); errors.Is(err, flickr.ErrLocationRefused) {
+			f.Log.Warn("flickr refused location", "image_id", img.ID, "err", err)
+		} else if err != nil {
 			return err
 		}
 	}

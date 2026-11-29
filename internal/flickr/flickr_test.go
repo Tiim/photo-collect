@@ -64,7 +64,7 @@ func verify(t *testing.T, method, rawURL string, params url.Values, consumerSecr
 func newTestApp(t *testing.T, h http.Handler) (*App, *httptest.Server) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	a := New(Config{Key: "key", Secret: "secret", OAuthURL: srv.URL + "/oauth", RESTURL: srv.URL + "/rest/", UploadURL: srv.URL + "/upload/"})
+	a := New(Config{Key: "key", Secret: "secret", OAuthURL: srv.URL + "/oauth", RESTURL: srv.URL + "/rest/", UploadURL: srv.URL + "/upload/", CallsPerHour: -1})
 	a.now = func() time.Time { return time.Unix(1700000000, 0) }
 	return a, srv
 }
@@ -306,5 +306,43 @@ func TestDocumentedErrorCodes(t *testing.T) {
 	}
 	if _, err := u.Upload(ctx, strings.NewReader("x"), "a.jpg", 1, UploadOptions{}); !Temporary(err) {
 		t.Errorf("server at capacity should be temporary: %v", err)
+	}
+}
+
+func TestParseUploadAnswer(t *testing.T) {
+	for _, tc := range []struct{ body, id string }{
+		{`<?xml version="1.0" encoding="utf-8" ?><rsp stat="ok"><photoid>1234</photoid></rsp>`, "1234"},
+		{`<photoid>5678</photoid>`, "5678"}, // as the docs show it
+	} {
+		if id, err := parseUploadAnswer([]byte(tc.body), 200); err != nil || id != tc.id {
+			t.Errorf("%s: %q %v", tc.body, id, err)
+		}
+	}
+	_, err := parseUploadAnswer([]byte(`<rsp stat="fail"><err code="6" msg="Upload limit reached" /></rsp>`), 200)
+	if !errors.Is(err, ErrQuota) {
+		t.Errorf("fail answer: %v", err)
+	}
+	if _, err := parseUploadAnswer([]byte(`<rsp stat="ok"></rsp>`), 200); err == nil {
+		t.Error("an answer without photo id must fail")
+	}
+}
+
+func TestCallsPerHourLimit(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/rest/", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"stat":"ok"}`) })
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	a := New(Config{Key: "k", Secret: "s", RESTURL: srv.URL + "/rest/", CallsPerHour: 3600})
+	u := a.User(Token{"t", "s"})
+	ctx := context.Background()
+	for i := range 20 { // the burst
+		if err := u.SetTags(ctx, "p", nil); err != nil {
+			t.Fatalf("call %d: %v", i, err)
+		}
+	}
+	short, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	if err := u.SetTags(short, "p", nil); err == nil {
+		t.Fatal("call beyond the budget did not wait")
 	}
 }

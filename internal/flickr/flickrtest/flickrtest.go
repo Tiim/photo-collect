@@ -53,6 +53,10 @@ type Server struct {
 	calls      map[string]int
 	RejectHEIC bool // answer HEIC uploads with "file type not recognised"
 	Revoked    bool // answer every call with "invalid auth token"
+	// NoGeoPerms answers geo.setLocation with code 7 (no default location
+	// privacy set up); MaxSets limits how many albums can exist (0 = no limit).
+	NoGeoPerms bool
+	MaxSets    int
 	// FailUpload, if set, is called for each upload; a non-zero code fails it.
 	FailUpload func(filename string) (code int, msg string)
 }
@@ -87,6 +91,7 @@ func (s *Server) App() *flickr.App {
 	return flickr.New(flickr.Config{
 		Key: "key", Secret: "secret",
 		OAuthURL: s.URL + "/oauth", RESTURL: s.URL + "/rest/", UploadURL: s.URL + "/upload/",
+		CallsPerHour: -1,
 	})
 }
 
@@ -201,6 +206,10 @@ func (s *Server) rest(w http.ResponseWriter, r *http.Request) {
 		ok(w, map[string]any{"photosets": map[string]any{"page": 1, "pages": 1, "photoset": list}})
 	case "flickr.photosets.create":
 		photo := s.photos[f.Get("primary_photo_id")]
+		if s.MaxSets > 0 && len(s.sets) >= s.MaxSets {
+			fail(w, 3, "Can't create any more sets")
+			return
+		}
 		if photo == nil {
 			fail(w, 2, "Photo not found")
 			return
@@ -232,6 +241,12 @@ func (s *Server) rest(w http.ResponseWriter, r *http.Request) {
 			photo.DateTaken = f.Get("date_taken")
 		case "flickr.photos.setTags":
 			photo.Tags = f.Get("tags")
+		case "flickr.photos.geo.setLocation":
+			if s.NoGeoPerms {
+				fail(w, 7, "User has not configured default viewing settings for location data")
+				return
+			}
+			fallthrough
 		default:
 			photo.Lat, photo.Lon = f.Get("lat"), f.Get("lon")
 		}

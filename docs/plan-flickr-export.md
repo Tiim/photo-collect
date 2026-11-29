@@ -282,12 +282,19 @@ folder dialog + album picker + i18n + README (1 PR).
   are set through the API instead.
 - Checked against the Flickr docs (pasted in by hand; flickr.com is unreachable from the development
   environment): the OAuth endpoints, `perms=write`, the callback taken from `oauth_callback`, the
-  `access_token` and `flickr.test.login` answers, and the error codes of upload,
-  `photosets.addPhoto` and `photos.setDates`. The base string of Flickr's signing example is a test;
-  its signature cannot be checked (the docs omit the consumer secret), so HMAC-SHA1 is tested
-  against the RFC 5849 / Twitter example instead.
-- Following those codes: upload 14 (server at capacity) is retried later; `addPhoto` 10 (album
-  full) fails the photo with its own reason; `setDates` 5/6 (date refused) only skips the date.
-- Still unverified (⚠ above): HEIC acceptance, the free-account and hourly call limits, the
-  `photosets.create`, `setTags` and `geo.setLocation` error codes, and the `photosets.getList` and
-  upload answer shapes.
+  `access_token` and `flickr.test.login` answers, the error codes of upload,
+  `photosets.create`, `photosets.addPhoto`, `photos.setDates`, `photos.setTags` and
+  `photos.geo.setLocation`, and the `photosets.getList` answer. The base string of Flickr's signing
+  example is a test; its signature cannot be checked (the docs omit the consumer secret), so
+  HMAC-SHA1 is tested against the RFC 5849 / Twitter example instead.
+- HEIC: the upload API does not accept it, so HEIC/HEIF is always converted to JPEG before
+  uploading (the "try first, convert on rejection" idea above was dropped).
+- Rate limit: 3600 calls per hour **per key, across all users**. The client shares one token bucket
+  (`FLICKR_CALLS_PER_HOUR`, default 3000, burst 20) for every call it makes.
+- Error handling following the codes: upload 14 (server at capacity) is retried later;
+  `photosets.create` 3 (no more albums) and `addPhoto` 10 (album full) stop the run with their own
+  reason; `setDates` 5/6, `setTags` 2 and `geo.setLocation` 3–5/7 (no default location privacy)
+  only skip that piece of metadata; `geo.setLocation` 6 is retried later.
+- The upload answer is accepted both as `<rsp stat="ok"><photoid>…` and as a bare `<photoid>`.
+- Free accounts: 1000 items, of which 50 non-public. Which error code Flickr returns for the
+  non-public limit is not documented; it is shown as Flickr's own message.

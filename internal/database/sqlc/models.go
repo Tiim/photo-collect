@@ -26,20 +26,19 @@ type FlickrPhoto struct {
 }
 
 type FlickrRun struct {
-	ID           string
-	FolderID     string
-	UserID       string
-	Nsid         string
-	PhotosetID   sql.NullString
-	AlbumTitle   string
-	AlbumDesc    string
-	Options      string
-	HeicRejected int64
-	Gen          int64
-	Status       string
-	Error        sql.NullString
-	CreatedAt    string
-	FinishedAt   sql.NullString
+	ID         string
+	FolderID   string
+	UserID     string
+	Nsid       string
+	PhotosetID sql.NullString
+	AlbumTitle string
+	AlbumDesc  string
+	Options    string
+	Gen        int64
+	Status     string
+	Error      sql.NullString
+	CreatedAt  string
+	FinishedAt sql.NullString
 }
 
 type FlickrRunImage struct {

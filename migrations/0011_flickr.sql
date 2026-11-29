@@ -23,7 +23,6 @@ CREATE TABLE flickr_runs (
     album_title   TEXT NOT NULL,
     album_desc    TEXT NOT NULL DEFAULT '',
     options       TEXT NOT NULL,         -- JSON, see jobs.FlickrOptions
-    heic_rejected INTEGER NOT NULL DEFAULT 0, -- Flickr refused a HEIC original: convert the rest straight away
     gen           INTEGER NOT NULL DEFAULT 0, -- bumped on cancel/reopen; jobs of an older generation stop
     status        TEXT NOT NULL DEFAULT 'pending'
                   CHECK (status IN ('pending', 'running', 'done', 'failed', 'cancelled')),

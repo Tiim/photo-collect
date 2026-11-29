@@ -57,6 +57,7 @@ The container persists everything under `/data` (`photos.db`, `photos/`).
 | `WORKER_COUNT` | `2` | Background job workers |
 | `FLICKR_API_KEY` / `FLICKR_API_SECRET` | – (feature off) | Enables [Flickr export](#flickr-export). Both must be set together |
 | `FLICKR_CONCURRENCY` | `1` | Flickr exports that upload at the same time (all users together); one user's exports always run one after another |
+| `FLICKR_CALLS_PER_HOUR` | `3000` | Flickr API calls per hour this instance makes with its key (1–3600). Flickr allows 3600 per key, counted across all users |
 
 ### OIDC
 
@@ -115,7 +116,8 @@ starts), as for the ZIP download. Trashed photos are never sent; videos are skip
 Setup:
 
 1. Request an API key in the [Flickr App Garden](https://www.flickr.com/services/apps/create/)
-   (a non-commercial key is enough for private use).
+   (a non-commercial key is enough for private use). Flickr currently gives API keys only to Pro
+   members.
 2. Set `FLICKR_API_KEY` and `FLICKR_API_SECRET`. A *Flickr* link then appears in the header, where
    each user connects their account (OAuth 1.0a, `write` permission). Flickr sends users back to
    `$BASE_URL/flickr/callback`, which the app passes with each request; nothing needs to be
@@ -137,19 +139,24 @@ How it behaves:
   never sent. Sending again replaces tags set by hand on Flickr.
 - Visibility defaults to private and hidden from public searches; friends, family and public are
   explicit choices. Who sees the location follows that choice and the account's geo privacy
-  settings.
-- HEIC originals are uploaded as they are. If Flickr refuses them, the photo (and every later HEIC
-  photo of the run) is converted to a full-size JPEG; its capture time and position are then set
-  through the API.
+  settings. Flickr only accepts a position once the account has default location privacy set up
+  (Flickr settings, *Privacy & Permissions*); otherwise photos are sent without it and a warning is
+  logged.
+- The upload API does not take HEIC/HEIF (only Flickr's mobile app does), so those photos are sent
+  as a full-size JPEG copy; their capture time and position are then set through the API.
+- All API calls of the instance share one budget (`FLICKR_CALLS_PER_HOUR`): each photo takes one
+  upload plus 1–4 calls, so a large export takes roughly an hour per 600–1500 photos. If Flickr
+  is at capacity or unavailable, the run pauses and continues by itself.
 - Access tokens are stored encrypted with a key derived from `SESSION_SECRET`. Changing that secret
   means everyone has to connect Flickr again. Disconnecting deletes the token; the app's access can
   also be revoked in the Flickr account settings.
 - Nothing is ever deleted on Flickr.
 
 Operators publishing guest photos should make sure they have the right to do so; Flickr expects
-uploaders to own or be allowed to share what they upload. Limits that apply on Flickr's side (to be
-checked against Flickr's current terms): free accounts hold a limited number of photos, and an API
-key may make a limited number of calls per hour (each photo takes 1 upload plus 1–4 calls).
+uploaders to own or be allowed to share what they upload. Free Flickr accounts hold at most 1000
+photos and videos, of which only 50 may be non-public: exports from a free account beyond that
+fail with the account's limit (and the default visibility, private, counts against the 50). Photos
+are limited to 200 MB.
 
 ## Design notes
 

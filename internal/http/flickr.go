@@ -486,6 +486,8 @@ func flickrReason(t func(string, ...any) string, code string) string {
 		return t("flickr.reason.too_large")
 	case jobs.FlickrErrAlbumFull:
 		return t("flickr.reason.album_full")
+	case jobs.FlickrErrAlbumLimit:
+		return t("flickr.reason.album_limit")
 	case jobs.FlickrErrUnreadable:
 		return t("flickr.reason.unreadable")
 	}

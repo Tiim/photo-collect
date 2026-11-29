@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/time/rate"
 )
 
 // Default endpoints.
@@ -51,6 +53,13 @@ var (
 	ErrAlbumFull = errors.New("flickr: album is full")
 	// ErrInvalidDate means Flickr refused a date taken (e.g. in the future).
 	ErrInvalidDate = errors.New("flickr: invalid date taken")
+	// ErrTooManyAlbums means the account cannot create more albums.
+	ErrTooManyAlbums = errors.New("flickr: album limit reached")
+	// ErrTooManyTags means the photo has the maximum number of tags.
+	ErrTooManyTags = errors.New("flickr: too many tags")
+	// ErrLocationRefused means Flickr did not take the position: invalid
+	// coordinates, or the user has no default location privacy set up.
+	ErrLocationRefused = errors.New("flickr: location not accepted")
 	// ErrRateLimited means too many calls; try again later.
 	ErrRateLimited = errors.New("flickr: rate limited")
 	// ErrUnavailable means Flickr is temporarily unavailable; try again later.
@@ -90,11 +99,19 @@ type Config struct {
 	// Endpoints; empty means the Flickr defaults.
 	OAuthURL, RESTURL, UploadURL string
 	HTTP                         *http.Client
+	// CallsPerHour caps the calls made with this key (Flickr counts them per
+	// key, across all users). 0 means DefaultCallsPerHour, negative no limit.
+	CallsPerHour int
 }
+
+// DefaultCallsPerHour stays below Flickr's limit of 3600 calls per hour and
+// key, leaving room for the account pages.
+const DefaultCallsPerHour = 3000
 
 // App is the registered Flickr application (API key and secret).
 type App struct {
 	cfg   Config
+	limit *rate.Limiter // nil = unlimited
 	now   func() time.Time
 	nonce func() string
 }
@@ -114,7 +131,22 @@ func New(cfg Config) *App {
 		// their context for deadlines.
 		cfg.HTTP = &http.Client{}
 	}
-	return &App{cfg: cfg, now: time.Now, nonce: randomNonce}
+	a := &App{cfg: cfg, now: time.Now, nonce: randomNonce}
+	if cfg.CallsPerHour == 0 {
+		cfg.CallsPerHour = DefaultCallsPerHour
+	}
+	if cfg.CallsPerHour > 0 {
+		a.limit = rate.NewLimiter(rate.Limit(float64(cfg.CallsPerHour)/3600), 20)
+	}
+	return a
+}
+
+// wait blocks until the hourly call budget allows another call.
+func (a *App) wait(ctx context.Context) error {
+	if a.limit == nil {
+		return nil
+	}
+	return a.limit.Wait(ctx)
 }
 
 func randomNonce() string {
@@ -154,6 +186,9 @@ func (a *App) sign(method, rawURL string, params url.Values, tok Token) {
 // answers are form encoded.
 func (a *App) oauthCall(ctx context.Context, endpoint string, params url.Values, tok Token) (url.Values, error) {
 	u := a.cfg.OAuthURL + "/" + endpoint
+	if err := a.wait(ctx); err != nil {
+		return nil, err
+	}
 	a.sign(http.MethodGet, u, params, tok)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u+"?"+params.Encode(), nil)
 	if err != nil {
@@ -231,6 +266,9 @@ func (u *User) rest(ctx context.Context, method string, params url.Values, out a
 	params.Set("format", "json")
 	params.Set("nojsoncallback", "1")
 	endpoint := u.app.cfg.RESTURL
+	if err := u.app.wait(ctx); err != nil {
+		return err
+	}
 	u.app.sign(http.MethodPost, endpoint, params, u.tok)
 
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -387,7 +425,7 @@ func (u *User) CreatePhotoset(ctx context.Context, title, description, primaryPh
 	}
 	params := url.Values{"title": {title}, "description": {description}, "primary_photo_id": {primaryPhotoID}}
 	// 1: no title, 2: photo not found, 3: too many photosets.
-	if err := u.rest(ctx, "flickr.photosets.create", params, &out, map[int]error{2: ErrNotFound, 3: ErrQuota}); err != nil {
+	if err := u.rest(ctx, "flickr.photosets.create", params, &out, map[int]error{2: ErrNotFound, 3: ErrTooManyAlbums}); err != nil {
 		return "", err
 	}
 	if out.Photoset.ID == "" {
@@ -425,7 +463,7 @@ func (u *User) SetDates(ctx context.Context, photoID string, t time.Time) error 
 // SetTags replaces the tags of a photo.
 func (u *User) SetTags(ctx context.Context, photoID string, tags []string) error {
 	params := url.Values{"photo_id": {photoID}, "tags": {TagString(tags)}}
-	return u.rest(ctx, "flickr.photos.setTags", params, nil, map[int]error{1: ErrNotFound})
+	return u.rest(ctx, "flickr.photos.setTags", params, nil, map[int]error{1: ErrNotFound, 2: ErrTooManyTags})
 }
 
 // SetLocation sets the position of a photo.
@@ -435,7 +473,12 @@ func (u *User) SetLocation(ctx context.Context, photoID string, lat, lon float64
 		"lat":      {strconv.FormatFloat(lat, 'f', 6, 64)},
 		"lon":      {strconv.FormatFloat(lon, 'f', 6, 64)},
 	}
-	return u.rest(ctx, "flickr.photos.geo.setLocation", params, nil, map[int]error{1: ErrNotFound})
+	// 3/4: invalid latitude/longitude, 5: invalid accuracy, 6: server error,
+	// 7: the user has not set default viewing settings for location data.
+	return u.rest(ctx, "flickr.photos.geo.setLocation", params, nil, map[int]error{
+		1: ErrNotFound, 3: ErrLocationRefused, 4: ErrLocationRefused, 5: ErrLocationRefused,
+		6: ErrUnavailable, 7: ErrLocationRefused,
+	})
 }
 
 // TagString joins tags as Flickr expects them: space separated, tags
@@ -501,6 +544,9 @@ func (u *User) Upload(ctx context.Context, r io.Reader, filename string, size in
 		params.Set("hidden", "2")
 	}
 	endpoint := u.app.cfg.UploadURL
+	if err := u.app.wait(ctx); err != nil {
+		return "", err
+	}
 	// The photo itself is not part of the signature.
 	u.app.sign(http.MethodPost, endpoint, params, u.tok)
 
@@ -543,10 +589,19 @@ func (u *User) Upload(ctx context.Context, r io.Reader, filename string, size in
 	if resp.StatusCode != http.StatusOK {
 		return "", httpError(method, resp.StatusCode, "")
 	}
+	return parseUploadAnswer(data, resp.StatusCode)
+}
+
+// parseUploadAnswer reads the upload's XML answer: <rsp stat="ok"> with a
+// <photoid>, a bare <photoid> (as the docs show it), or <rsp stat="fail">
+// with an <err>.
+func parseUploadAnswer(data []byte, status int) (string, error) {
 	var rsp struct {
+		XMLName xml.Name
 		Stat    string `xml:"stat,attr"`
+		Content string `xml:",chardata"`
 		PhotoID string `xml:"photoid"`
-		Err     struct {
+		Err     *struct {
 			Code int    `xml:"code,attr"`
 			Msg  string `xml:"msg,attr"`
 		} `xml:"err"`
@@ -554,13 +609,20 @@ func (u *User) Upload(ctx context.Context, r io.Reader, filename string, size in
 	if err := xml.Unmarshal(data, &rsp); err != nil {
 		return "", fmt.Errorf("flickr upload: decode answer: %w", err)
 	}
-	if rsp.Stat != "ok" {
-		return "", apiError(method, resp.StatusCode, rsp.Err.Code, rsp.Err.Msg, uploadCodes)
+	if rsp.XMLName.Local == "photoid" {
+		rsp.PhotoID = rsp.Content
+	} else if rsp.Stat != "ok" {
+		e := apiError("upload", status, 0, "upload failed", uploadCodes)
+		if rsp.Err != nil {
+			e = apiError("upload", status, rsp.Err.Code, rsp.Err.Msg, uploadCodes)
+		}
+		return "", e
 	}
-	if rsp.PhotoID == "" {
+	id := strings.TrimSpace(rsp.PhotoID)
+	if id == "" {
 		return "", errors.New("flickr upload: no photo id in answer")
 	}
-	return strings.TrimSpace(rsp.PhotoID), nil
+	return id, nil
 }
 
 // uploadCodes are the upload API's own error codes.
