@@ -150,7 +150,7 @@ The service should record basic technical metadata such as:
 
 ### Camera clock calibration
 
-Cameras often have a wrong clock or time zone. The public start page (`/`) shows the current
+Cameras often have a wrong clock or time zone. The public clock page (`/clock`) shows the current
 time as text and as a QR code (`PC1|<utc unix seconds>|<local wall time>`); people photograph it
 with each of their devices and upload the photo like any other.
 

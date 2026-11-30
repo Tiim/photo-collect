@@ -7,9 +7,23 @@ import (
 	"time"
 )
 
-// clockPage is the public landing page: a clock (text and QR code) that people
-// photograph with each of their cameras. Signed-in users get a link to their
-// folders, everyone else a sign-in button.
+// home is the start page: signed-in users go straight to their folders,
+// everyone else sees the sign-in page.
+func (s *Server) home(w http.ResponseWriter, r *http.Request) {
+	sess, err := s.sessions.Get(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if sess != nil {
+		http.Redirect(w, r, "/folders", http.StatusFound)
+		return
+	}
+	s.page(w, r, http.StatusOK, "login", s.translator(r).T("login.title"), nil)
+}
+
+// clockPage is a public page with a clock (text and QR code) that people
+// photograph with each of their cameras.
 func (s *Server) clockPage(w http.ResponseWriter, r *http.Request) {
 	sess, err := s.sessions.Get(r)
 	if err != nil {

@@ -10,14 +10,6 @@
   </div>
   <p id="clock-status" class="muted small" role="status"></p>
   <noscript><p class="error">{{t "clock.noscript"}}</p></noscript>
-
-  <p class="row">
-    {{if .Session}}
-    <a class="button" href="/folders">{{t "clock.go_folders"}}</a>
-    {{else}}
-    <a class="button" href="/auth/login">{{t "clock.sign_in"}}</a>
-    {{end}}
-  </p>
 </div>
 <script src="{{static "qrcode.js"}}" defer></script>
 <script src="{{static "clock.js"}}" defer></script>

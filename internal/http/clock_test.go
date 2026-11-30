@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"encoding/json"
+	nethttp "net/http"
 	"strings"
 	"testing"
 	"time"
@@ -10,29 +11,40 @@ import (
 	"github.com/tiim/photo-collect/internal/database/sqlc"
 )
 
+func TestHomePage(t *testing.T) {
+	e := setup(t)
+
+	// Anonymous visitors only get the sign-in page.
+	rec := e.do("GET", "/", nil, nil)
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, `href="/auth/login"`) {
+		t.Fatalf("anonymous /: %d\n%s", rec.Code, body)
+	}
+	if strings.Contains(body, `id="clock-qr"`) || strings.Contains(body, `href="/folders"`) {
+		t.Errorf("anonymous / shows more than the sign-in page:\n%s", body)
+	}
+
+	// Signed-in users go straight to their folders.
+	rec = e.do("GET", "/", nil, nil, e.cookie)
+	if rec.Code != 302 || rec.Header().Get("Location") != "/folders" {
+		t.Fatalf("signed-in /: %d, Location %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
 func TestClockPage(t *testing.T) {
 	e := setup(t)
 
-	// Anonymous visitors see the clock and a sign-in button, no redirect.
-	rec := e.do("GET", "/", nil, nil)
-	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, `id="clock-qr"`) || !strings.Contains(body, `href="/auth/login"`) {
-		t.Fatalf("anonymous /: %d\n%s", rec.Code, body)
-	}
-	if strings.Contains(body, `href="/folders"`) {
-		t.Error("anonymous visitors must not see the folders link")
+	// The clock is public and does not redirect, signed in or not.
+	for _, cookies := range [][]*nethttp.Cookie{nil, {e.cookie}} {
+		rec := e.do("GET", "/clock", nil, nil, cookies...)
+		if body := rec.Body.String(); rec.Code != 200 || !strings.Contains(body, `id="clock-qr"`) {
+			t.Fatalf("/clock: %d\n%s", rec.Code, body)
+		}
 	}
 	for _, p := range []string{"/static/clock.js", "/static/qrcode.js"} {
 		if rec := e.do("GET", p, nil, nil); rec.Code != 200 {
 			t.Errorf("GET %s: %d", p, rec.Code)
 		}
-	}
-
-	// Signed-in users get a way back to their folders instead.
-	rec = e.do("GET", "/", nil, nil, e.cookie)
-	body = rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, `href="/folders"`) || strings.Contains(body, `class="button" href="/auth/login"`) {
-		t.Fatalf("signed-in /: %d\n%s", rec.Code, body)
 	}
 }
 

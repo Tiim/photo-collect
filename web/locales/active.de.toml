@@ -15,7 +15,7 @@
 "upload.choose" = "Fotos und Videos auswählen"
 "upload.formats" = "Fotos (JPEG, PNG, WebP, HEIC) bis {{.MB}} MB · Videos (MP4, MOV) bis {{.VideoMB}} MB"
 "upload.privacy" = "Enthält ein Foto seinen Aufnahmeort (GPS), wird der Ort mit dem Foto gespeichert und den Veranstaltern angezeigt."
-"upload.clock_hint" = "Kamera mit falscher Uhrzeit? Fotografiere mit jedem Gerät die <a href=\"/\" target=\"_blank\" rel=\"noopener\">Uhr-Seite</a> und lade dieses Foto ebenfalls hoch: Die Zeitstempel werden dann automatisch korrigiert."
+"upload.clock_hint" = "Kamera mit falscher Uhrzeit? Fotografiere mit jedem Gerät die <a href=\"/clock\" target=\"_blank\" rel=\"noopener\">Uhr-Seite</a> und lade dieses Foto ebenfalls hoch: Die Zeitstempel werden dann automatisch korrigiert."
 "upload.nickname" = "Dein Spitzname"
 "upload.nickname_hint" = "Dein Spitzname wird neben den Fotos angezeigt, die du hochlädst."
 "upload.continue" = "Weiter"
@@ -24,12 +24,14 @@
 "upload.invalid.title" = "Link nicht gefunden"
 "upload.invalid.text" = "Dieser Upload-Link existiert nicht oder wurde widerrufen. Bitte frag die Veranstalter nach einem neuen."
 
+"login.title" = "Anmelden"
+"login.intro" = "Melde dich an, um Ordner, Upload-Links und Fotos zu verwalten."
+"login.sign_in" = "Anmelden"
+
 "clock.title" = "Kamerauhr prüfen"
 "clock.intro" = "Fotografiere diesen Bildschirm mit <strong>jeder Kamera und jedem Handy</strong>, mit dem du Bilder machst, damit Fotos von Geräten mit falscher Uhrzeit in die richtige Reihenfolge gebracht werden können. Lade das Foto danach zusammen mit deinen anderen hoch. Der Code soll den Bildausschnitt füllen und scharf sein."
 "clock.qr_label" = "Aktuelle Uhrzeit als QR-Code"
 "clock.noscript" = "Diese Seite braucht JavaScript, um die aktuelle Uhrzeit anzuzeigen."
-"clock.go_folders" = "Zu den Ordnern"
-"clock.sign_in" = "Anmelden"
 "clock.synced" = "Mit dem Server synchronisiert."
 "clock.unreachable" = "Der Server ist nicht erreichbar. Angezeigt wird die Uhr dieses Geräts."
 
@@ -48,7 +50,7 @@
 "folder.shares" = "Freigabelinks"
 "folder.standard_tags" = "Standard-Tags"
 "folder.devices" = "Kamerauhren ({{.N}})"
-"folder.devices_hint" = "Fotos der <a href=\"/\" target=\"_blank\" rel=\"noopener\">Uhr-Seite</a> korrigieren die Zeitstempel aller Fotos derselben Kamera. Sie erhalten den Tag <em>calibration</em> und sind in „Alle herunterladen“ nicht enthalten."
+"folder.devices_hint" = "Fotos der <a href=\"/clock\" target=\"_blank\" rel=\"noopener\">Uhr-Seite</a> korrigieren die Zeitstempel aller Fotos derselben Kamera. Sie erhalten den Tag <em>calibration</em> und sind in „Alle herunterladen“ nicht enthalten."
 "folder.trash_link" = "Papierkorb ({{.N}})"
 "folder.images" = { one = "{{.Count}} Bild", other = "{{.Count}} Bilder" }
 "folder.device_line" = { one = "{{.Count}} Foto · {{.Status}}", other = "{{.Count}} Fotos · {{.Status}}" }

@@ -16,7 +16,7 @@
 "upload.choose" = "Choose photos and videos"
 "upload.formats" = "Photos (JPEG, PNG, WebP, HEIC) up to {{.MB}} MB · videos (MP4, MOV) up to {{.VideoMB}} MB"
 "upload.privacy" = "If a photo contains its location (GPS), the location is stored with it and shown to the organizers."
-"upload.clock_hint" = "Cameras with a wrong clock? Photograph the <a href=\"/\" target=\"_blank\" rel=\"noopener\">clock page</a> with each device and upload that photo too: timestamps are then corrected automatically."
+"upload.clock_hint" = "Cameras with a wrong clock? Photograph the <a href=\"/clock\" target=\"_blank\" rel=\"noopener\">clock page</a> with each device and upload that photo too: timestamps are then corrected automatically."
 "upload.nickname" = "Your nickname"
 "upload.nickname_hint" = "Your nickname is shown next to the photos you upload."
 "upload.continue" = "Continue"
@@ -25,12 +25,14 @@
 "upload.invalid.title" = "Link not found"
 "upload.invalid.text" = "This upload link does not exist or has been revoked. Please ask the organizer for a new one."
 
+"login.title" = "Sign in"
+"login.intro" = "Sign in to manage folders, upload links and photos."
+"login.sign_in" = "Sign in"
+
 "clock.title" = "Camera clock check"
 "clock.intro" = "Photograph this screen with <strong>every camera or phone</strong> you take pictures with, so that photos from devices with a wrong clock can be put in the right order. Then upload the photo together with your others. Fill the frame with the code and keep it sharp."
 "clock.qr_label" = "Current time as QR code"
 "clock.noscript" = "This page needs JavaScript to show the current time."
-"clock.go_folders" = "Go to folders"
-"clock.sign_in" = "Sign in"
 "clock.synced" = "Synchronised with the server."
 "clock.unreachable" = "Could not reach the server. This device’s own clock is shown."
 
@@ -49,7 +51,7 @@
 "folder.shares" = "Share links"
 "folder.standard_tags" = "Standard tags"
 "folder.devices" = "Camera clocks ({{.N}})"
-"folder.devices_hint" = "Photos of the <a href=\"/\" target=\"_blank\" rel=\"noopener\">clock page</a> correct the timestamps of all photos from the same camera. They are tagged <em>calibration</em> and left out of \"Download all\"."
+"folder.devices_hint" = "Photos of the <a href=\"/clock\" target=\"_blank\" rel=\"noopener\">clock page</a> correct the timestamps of all photos from the same camera. They are tagged <em>calibration</em> and left out of \"Download all\"."
 "folder.trash_link" = "Trash ({{.N}})"
 "folder.images" = { one = "{{.Count}} image", other = "{{.Count}} images" }
 "folder.device_line" = { one = "{{.Count}} photo · {{.Status}}", other = "{{.Count}} photos · {{.Status}}" }
