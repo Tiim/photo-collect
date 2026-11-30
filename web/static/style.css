@@ -140,3 +140,11 @@ select { padding:.4rem .5rem; border:1px solid var(--line); border-radius:6px; b
 @media (max-width: 800px) { .navarrow { width:2.2rem; height:3rem; font-size:2rem; } }
 .rating-help { margin:.2rem 0 .6rem; } .rating-help dl { margin-top:.3rem; } .rating-help dt .star { font-size:.9rem; }
 .set-time { margin-top:.3rem; } .set-time form { margin-top:.3rem; }
+
+/* Flickr export */
+.flickr-send fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 1rem; padding:.5rem .75rem; display:flex; flex-direction:column; gap:.4rem; }
+.flickr-send label { display:flex; flex-direction:column; gap:.2rem; }
+.flickr-send label.check { flex-direction:row; align-items:center; gap:.4rem; }
+.flickr-send label.check input { width:auto; }
+.flickr-bar { width:100%; height:.6rem; }
+.flickr-runs, .flickr-failures { padding-left:1.1rem; margin:.25rem 0; }

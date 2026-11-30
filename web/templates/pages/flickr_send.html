@@ -1,0 +1,51 @@
+{{define "content"}}
+{{with .Data}}
+<p><a href="/folders/{{.Folder.ID}}">← {{.Folder.Name}}</a></p>
+<h1>{{t "flickr.send_title"}}</h1>
+<div class="panel narrow">
+  <p>{{t "flickr.summary" (dict "Count" .Total)}}{{if .Already}} {{t "flickr.summary_already" (dict "N" .Already)}}{{end}}{{if .Videos}} {{t "flickr.summary_videos" (dict "N" .Videos)}}{{end}}</p>
+  {{if not .Connected}}
+  <p>{{t "flickr.connect_first"}}</p>
+  <form method="post" action="/flickr/connect" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="next" value="{{.ConnectNext}}">
+    <button type="submit">{{t "flickr.connect"}}</button>
+  </form>
+  {{else}}
+  <p class="muted small">{{th "flickr.sending_as" (dict "Name" .Username)}}</p>
+  <form method="post" action="{{.Action}}" class="flickr-send">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .All}}<input type="hidden" name="all" value="1">{{end}}
+    {{range .ImageIDs}}<input type="hidden" name="image" value="{{.}}">{{end}}
+    <fieldset>
+      <legend>{{t "flickr.album"}}</legend>
+      <label class="check"><input type="radio" name="album" value="new" checked> {{t "flickr.album_new"}}</label>
+      <label>{{t "flickr.album_title"}} <input type="text" name="title" value="{{.DefaultTitle}}" maxlength="255"></label>
+      <label>{{t "flickr.album_desc"}} <textarea name="description" rows="2" maxlength="2000"></textarea></label>
+      <label class="check"><input type="radio" name="album" value="existing"> {{t "flickr.album_existing"}}</label>
+      <div hx-get="/flickr/albums" hx-trigger="load" hx-swap="innerHTML"><span class="muted small">{{t "flickr.albums_loading"}}</span></div>
+    </fieldset>
+    <fieldset>
+      <legend>{{t "flickr.visibility"}}</legend>
+      <select name="visibility" aria-label="{{t "flickr.visibility"}}">
+        <option value="private" selected>{{t "flickr.vis.private"}}</option>
+        <option value="friends">{{t "flickr.vis.friends"}}</option>
+        <option value="family">{{t "flickr.vis.family"}}</option>
+        <option value="friends_family">{{t "flickr.vis.friends_family"}}</option>
+        <option value="public">{{t "flickr.vis.public"}}</option>
+      </select>
+      <p class="muted small">{{t "flickr.visibility_hint"}}</p>
+    </fieldset>
+    <fieldset>
+      <legend>{{t "flickr.include"}}</legend>
+      <label class="check"><input type="checkbox" name="tags" value="1" checked> {{t "flickr.include_tags"}}</label>
+      <label class="check"><input type="checkbox" name="rating" value="1"> {{t "flickr.include_rating"}}</label>
+      <label class="check"><input type="checkbox" name="date" value="1" checked> {{t "flickr.include_date"}}</label>
+      <p class="muted small">{{t "flickr.include_hint"}}</p>
+    </fieldset>
+    <button type="submit"{{if not .Uploads}}{{if not .Already}} disabled{{end}}{{end}}>{{t "flickr.send"}}</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}

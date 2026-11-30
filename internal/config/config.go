@@ -73,7 +73,20 @@ type Config struct {
 	PreviewSize   int
 
 	WorkerCount int
+
+	// Flickr export; off unless both key and secret are set.
+	FlickrAPIKey      string
+	FlickrAPISecret   string
+	FlickrConcurrency int // runs sending at the same time (all users)
+	// FlickrCallsPerHour caps the API calls of this instance's key.
+	FlickrCallsPerHour int
 }
+
+// FlickrEnabled reports whether the Flickr export is configured.
+func (c *Config) FlickrEnabled() bool { return c.FlickrAPIKey != "" && c.FlickrAPISecret != "" }
+
+// FlickrCallbackURL is where Flickr sends users back after they connected their account.
+func (c *Config) FlickrCallbackURL() string { return c.BaseURL + "/flickr/callback" }
 
 // Load reads configuration from the environment and validates it.
 func Load() (*Config, error) {
@@ -126,6 +139,12 @@ func Load() (*Config, error) {
 		PreviewSize:   int(e.int64("PREVIEW_SIZE", 1600)),
 
 		WorkerCount: int(e.int64("WORKER_COUNT", 2)),
+
+		FlickrAPIKey:      e.str("FLICKR_API_KEY", ""),
+		FlickrAPISecret:   e.str("FLICKR_API_SECRET", ""),
+		FlickrConcurrency: int(e.int64("FLICKR_CONCURRENCY", 1)),
+
+		FlickrCallsPerHour: int(e.int64("FLICKR_CALLS_PER_HOUR", 3000)),
 	}
 	c.UploadMaxConcurrent = int(e.int64("UPLOAD_MAX_CONCURRENT", int64(2*c.WorkerCount)))
 	if v := e.str("TRUSTED_PROXIES", ""); v != "" {
@@ -189,6 +208,15 @@ func (c *Config) validate() error {
 	}
 	if c.UploadChunkSize < 64<<10 {
 		errs = append(errs, errors.New("UPLOAD_CHUNK_SIZE must be >= 65536"))
+	}
+	if (c.FlickrAPIKey == "") != (c.FlickrAPISecret == "") {
+		errs = append(errs, errors.New("FLICKR_API_KEY and FLICKR_API_SECRET must be set together"))
+	}
+	if c.FlickrConcurrency < 1 {
+		errs = append(errs, errors.New("FLICKR_CONCURRENCY must be >= 1"))
+	}
+	if c.FlickrCallsPerHour < 1 || c.FlickrCallsPerHour > 3600 {
+		errs = append(errs, errors.New("FLICKR_CALLS_PER_HOUR must be between 1 and 3600 (Flickr's limit per key)"))
 	}
 	if c.UploadMaxPending < 1 {
 		errs = append(errs, errors.New("UPLOAD_MAX_PENDING must be >= 1"))

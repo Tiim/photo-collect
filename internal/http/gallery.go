@@ -40,6 +40,7 @@ type GalleryView struct {
 	Total    int64 // images in the folder
 	Map      MapCard
 	Shares   []sqlc.ListFolderSharesRow // for "add selected to share"
+	Flickr   bool                       // offer "Send to Flickr"
 }
 
 func query(v url.Values) string {
@@ -116,7 +117,7 @@ func (s *Server) filterView(ctx context.Context, folderID string, f filter.Filte
 
 func (s *Server) galleryView(ctx context.Context, folder sqlc.Folder, f filter.Filter) (GalleryView, error) {
 	folderID := folder.ID
-	g := GalleryView{FolderID: folderID, CSRF: sessionFrom(ctx).CSRFToken}
+	g := GalleryView{FolderID: folderID, CSRF: sessionFrom(ctx).CSRFToken, Flickr: s.flickrEnabled()}
 	var err error
 	if g.Map, err = s.mapCard(ctx, folder, f); err != nil {
 		return g, err

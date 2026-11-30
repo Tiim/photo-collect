@@ -20,10 +20,12 @@ import (
 	"github.com/tiim/photo-collect/internal/config"
 	"github.com/tiim/photo-collect/internal/database"
 	"github.com/tiim/photo-collect/internal/downloads"
+	"github.com/tiim/photo-collect/internal/flickr"
 	apphttp "github.com/tiim/photo-collect/internal/http"
 	"github.com/tiim/photo-collect/internal/images"
 	"github.com/tiim/photo-collect/internal/jobs"
 	"github.com/tiim/photo-collect/internal/oidc"
+	"github.com/tiim/photo-collect/internal/secretbox"
 	"github.com/tiim/photo-collect/internal/sessions"
 	"github.com/tiim/photo-collect/internal/storage"
 	"github.com/tiim/photo-collect/internal/storage/filesystem"
@@ -203,6 +205,19 @@ func serve(log *slog.Logger) error {
 	queue := jobs.New(db, log)
 	processor := images.NewGoProcessor(cfg.ThumbnailSize, cfg.PreviewSize, max(1, min(cfg.WorkerCount, runtime.NumCPU())))
 	(&jobs.Handlers{DB: db, Store: store, Processor: processor, Queue: queue, Log: log}).Register(queue)
+	var flickrApp *flickr.App
+	var flickrTokens *secretbox.Box
+	if cfg.FlickrEnabled() {
+		flickrApp = flickr.New(flickr.Config{Key: cfg.FlickrAPIKey, Secret: cfg.FlickrAPISecret, CallsPerHour: cfg.FlickrCallsPerHour})
+		if flickrTokens, err = secretbox.New(cfg.SessionSecret, "flickr-token"); err != nil {
+			return fmt.Errorf("flickr token key: %w", err)
+		}
+		(&jobs.FlickrExporter{
+			DB: db, Store: store, App: flickrApp, Tokens: flickrTokens, Converter: processor,
+			Queue: queue, Log: log, MaxRunning: cfg.FlickrConcurrency,
+		}).Register(queue)
+		log.Info("flickr export enabled", "callback", cfg.FlickrCallbackURL())
+	}
 	if err := backfillPHashes(ctx, db, queue, log); err != nil {
 		return fmt.Errorf("backfill perceptual hashes: %w", err)
 	}
@@ -230,6 +245,7 @@ func serve(log *slog.Logger) error {
 	srv, err := apphttp.NewServer(apphttp.Deps{
 		Config: cfg, DB: db, Store: store, Sessions: sessionMgr, Signer: signer, OIDC: oidcHandler,
 		Uploads: up, Chunks: chunks, Downloads: dl, Queue: queue, Log: log,
+		Flickr: flickrApp, FlickrTokens: flickrTokens,
 	})
 	if err != nil {
 		return err

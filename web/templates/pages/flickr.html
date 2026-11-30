@@ -1,0 +1,23 @@
+{{define "content"}}
+{{with .Data}}
+<h1>{{t "flickr.title"}}</h1>
+<div class="panel narrow">
+  {{if .Error}}<p class="error">{{t .Error}}</p>{{end}}
+  {{if .Connected}}
+  <p>{{th "flickr.connected_as" (dict "Name" .Username)}}</p>
+  <p class="muted small">{{t "flickr.connected_since" (dict "Date" (date .Since))}}</p>
+  <form method="post" action="/flickr/disconnect" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="danger">{{t "flickr.disconnect"}}</button>
+  </form>
+  <p class="muted small">{{t "flickr.disconnect_hint"}} <a href="{{.AppsURL}}" target="_blank" rel="noopener">{{t "flickr.revoke_link"}}</a></p>
+  {{else}}
+  <p>{{t "flickr.intro"}}</p>
+  <form method="post" action="/flickr/connect" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit">{{t "flickr.connect"}}</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}

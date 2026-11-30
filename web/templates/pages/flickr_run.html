@@ -1,0 +1,10 @@
+{{define "content"}}
+{{with .Data}}
+<p><a href="/folders/{{.Folder.ID}}">← {{.Folder.Name}}</a></p>
+<h1>{{.Run.AlbumTitle}}</h1>
+<p class="muted small">{{t "flickr.run_started" (dict "Date" (date .Run.CreatedAt))}}</p>
+<div class="panel narrow">
+  {{template "flickr_progress" .Progress}}
+</div>
+{{end}}
+{{end}}

@@ -134,6 +134,7 @@ type view struct {
 	Data    any
 	Lang    string
 	Langs   []LangOption
+	Flickr  bool // the Flickr export is configured
 }
 
 // page renders a full page.
@@ -144,7 +145,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, status int, name, 
 		s.serverError(w, r, fmt.Errorf("unknown page %q", name))
 		return
 	}
-	v := view{Title: title, Data: data, Lang: loc.Lang(), Langs: s.langOptions(r, loc.Lang())}
+	v := view{Title: title, Data: data, Lang: loc.Lang(), Langs: s.langOptions(r, loc.Lang()), Flickr: s.flickrEnabled()}
 	if sess := sessionFrom(r.Context()); sess != nil {
 		v.Session, v.CSRF = sess, sess.CSRFToken
 	}
